@@ -111,6 +111,19 @@ export const useScanStore = create<ScanState>((set, get) => ({
       // Start SSE listening
       const eventSource = new EventSource(`/api/events/${scan_id}`);
 
+      // Performance Optimization: Batch match events to prevent excessive React re-renders and array allocations
+      let matchBuffer: MatchEntry[] = [];
+      let bufferTimeout: number | null = null;
+
+      const flushMatches = () => {
+        if (matchBuffer.length > 0) {
+          const matchesToFlush = matchBuffer;
+          matchBuffer = [];
+          set(state => ({ matches: state.matches.concat(matchesToFlush) }));
+        }
+        bufferTimeout = null;
+      };
+
       eventSource.addEventListener('file_start', (e: any) => {
         const payload = JSON.parse(e.data);
         const data: ServerFileStart = payload.data;
@@ -164,7 +177,12 @@ export const useScanStore = create<ScanState>((set, get) => ({
             content: data.content.toLowerCase()
           }
         };
-        set(state => ({ matches: [...state.matches, match] }));
+
+        matchBuffer.push(match);
+        if (!bufferTimeout) {
+          // Flush approximately every 100ms
+          bufferTimeout = window.setTimeout(flushMatches, 100);
+        }
       });
 
       eventSource.addEventListener('file_done', (e: any) => {
@@ -181,11 +199,19 @@ export const useScanStore = create<ScanState>((set, get) => ({
       });
 
       eventSource.addEventListener('scan_done', () => {
+        if (bufferTimeout) {
+          window.clearTimeout(bufferTimeout);
+        }
+        flushMatches();
         set({ scanStatus: 'done' });
         eventSource.close();
       });
 
       eventSource.onerror = () => {
+        if (bufferTimeout) {
+          window.clearTimeout(bufferTimeout);
+        }
+        flushMatches();
         set({ scanStatus: 'error', error: "Stream connection error" });
         eventSource.close();
       };
