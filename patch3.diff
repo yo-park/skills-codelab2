@@ -1,0 +1,15 @@
+--- app_build/frontend/src/components/ResultArea.tsx
++++ app_build/frontend/src/components/ResultArea.tsx
+@@ -1,7 +1,11 @@
+ import React, { useMemo, useState } from 'react';
+ import { Table, Download, Filter } from 'lucide-react';
+ import { useScanStore } from '../store/scanStore';
++import { MatchEntry } from '../types';
+
+-const MatchRow = React.memo(({ match }: { match: any }) => (
++// ⚡ Bolt: Extracted row into a memoized component.
++// Since `paginatedMatches` returns a new array reference when matches update,
++// this prevents unnecessary re-renders of all rows that haven't changed.
++const MatchRow = React.memo(({ match }: { match: MatchEntry }) => (
+   <tr>
+     <td style={{ color: 'var(--text-secondary)' }}>{match.fileName}</td>

@@ -1,6 +1,27 @@
 import React, { useMemo, useState } from 'react';
 import { Table, Download, Filter } from 'lucide-react';
 import { useScanStore } from '../store/scanStore';
+import { MatchEntry } from '../types';
+
+// ⚡ Bolt: Extracted row into a memoized component.
+// Since `paginatedMatches` returns a new array reference when matches update,
+// this prevents unnecessary re-renders of all rows that haven't changed.
+const MatchRow = React.memo(({ match }: { match: MatchEntry }) => (
+  <tr>
+    <td style={{ color: 'var(--text-secondary)' }}>{match.fileName}</td>
+    <td style={{ color: 'var(--text-secondary)' }}>{match.lineNumber}</td>
+    <td className="cell-keyword">{match.keyword}</td>
+    <td className="cell-content">
+      {match.contextBefore.map((line: string, i: number) => (
+        <div key={`b-${i}`} style={{ opacity: 0.5 }}>{line}</div>
+      ))}
+      <div style={{ color: 'var(--accent)', fontWeight: 500 }}>{match.content}</div>
+      {match.contextAfter.map((line: string, i: number) => (
+        <div key={`a-${i}`} style={{ opacity: 0.5 }}>{line}</div>
+      ))}
+    </td>
+  </tr>
+));
 
 const ResultArea: React.FC = () => {
   const { matches } = useScanStore();
@@ -107,20 +128,7 @@ const ResultArea: React.FC = () => {
           </thead>
           <tbody>
             {paginatedMatches.map((match) => (
-              <tr key={match.id}>
-                <td style={{ color: 'var(--text-secondary)' }}>{match.fileName}</td>
-                <td style={{ color: 'var(--text-secondary)' }}>{match.lineNumber}</td>
-                <td className="cell-keyword">{match.keyword}</td>
-                <td className="cell-content">
-                  {match.contextBefore.map((line, i) => (
-                    <div key={`b-${i}`} style={{ opacity: 0.5 }}>{line}</div>
-                  ))}
-                  <div style={{ color: 'var(--accent)', fontWeight: 500 }}>{match.content}</div>
-                  {match.contextAfter.map((line, i) => (
-                    <div key={`a-${i}`} style={{ opacity: 0.5 }}>{line}</div>
-                  ))}
-                </td>
-              </tr>
+              <MatchRow key={match.id} match={match} />
             ))}
             {filteredMatches.length === 0 && (
               <tr>

@@ -1,0 +1,26 @@
+--- app_build/frontend/src/components/ResultArea.tsx
++++ app_build/frontend/src/components/ResultArea.tsx
+@@ -2,6 +2,23 @@
+ import { Table, Download, Filter } from 'lucide-react';
+ import { useScanStore } from '../store/scanStore';
+
++const MatchRow = React.memo(({ match }: { match: any }) => (
++  <tr>
++    <td style={{ color: 'var(--text-secondary)' }}>{match.fileName}</td>
++    <td style={{ color: 'var(--text-secondary)' }}>{match.lineNumber}</td>
++    <td className="cell-keyword">{match.keyword}</td>
++    <td className="cell-content">
++      {match.contextBefore.map((line: string, i: number) => (
++        <div key={`b-${i}`} style={{ opacity: 0.5 }}>{line}</div>
++      ))}
++      <div style={{ color: 'var(--accent)', fontWeight: 500 }}>{match.content}</div>
++      {match.contextAfter.map((line: string, i: number) => (
++        <div key={`a-${i}`} style={{ opacity: 0.5 }}>{line}</div>
++      ))}
++    </td>
++  </tr>
++));
++
+ const ResultArea: React.FC = () => {
+   const { matches } = useScanStore();
+   const [filter, setFilter] = useState('');

@@ -4,3 +4,6 @@
 ## 2024-05-06 - Pre-compute Lowercase Searchable Fields for Log Matches
 **Learning:** In high-frequency React components like `ResultArea` which dynamically filter results using `toLowerCase()`, computing these lowercase strings during the render loop/memoization phase causes unnecessary allocation overhead on every filter keypress. By hoisting the string conversions and caching them at the point of ingestion (SSE data event), component re-renders are noticeably more efficient.
 **Action:** Always verify if search fields or repetitive string format transformations can be cached or computed as data enters the application to avoid performing those operations repeatedly in performance-sensitive renders.
+## 2024-05-20 - Prevented Unnecessary Result Row Re-renders
+**Learning:** In high-frequency React components like `ResultArea` which dynamically render a list of matches, rendering them inline without memoization causes unnecessary re-renders of the entire list whenever the parent state updates (e.g., when a new match streams in via SSE, changing the matches array reference).
+**Action:** Extract list items into memoized components (e.g. `React.memo`) to ensure that unchanged items are skipped during the reconciliation process, preventing CPU overhead and improving render performance during rapid updates.

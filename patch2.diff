@@ -1,0 +1,24 @@
+--- app_build/frontend/src/components/ResultArea.tsx
++++ app_build/frontend/src/components/ResultArea.tsx
+@@ -118,20 +118,7 @@
+           </thead>
+           <tbody>
+             {paginatedMatches.map((match) => (
+-              <tr key={match.id}>
+-                <td style={{ color: 'var(--text-secondary)' }}>{match.fileName}</td>
+-                <td style={{ color: 'var(--text-secondary)' }}>{match.lineNumber}</td>
+-                <td className="cell-keyword">{match.keyword}</td>
+-                <td className="cell-content">
+-                  {match.contextBefore.map((line, i) => (
+-                    <div key={`b-${i}`} style={{ opacity: 0.5 }}>{line}</div>
+-                  ))}
+-                  <div style={{ color: 'var(--accent)', fontWeight: 500 }}>{match.content}</div>
+-                  {match.contextAfter.map((line, i) => (
+-                    <div key={`a-${i}`} style={{ opacity: 0.5 }}>{line}</div>
+-                  ))}
+-                </td>
+-              </tr>
++              <MatchRow key={match.id} match={match} />
+             ))}
+             {filteredMatches.length === 0 && (
+               <tr>
