@@ -4,3 +4,6 @@
 ## 2024-05-06 - Pre-compute Lowercase Searchable Fields for Log Matches
 **Learning:** In high-frequency React components like `ResultArea` which dynamically filter results using `toLowerCase()`, computing these lowercase strings during the render loop/memoization phase causes unnecessary allocation overhead on every filter keypress. By hoisting the string conversions and caching them at the point of ingestion (SSE data event), component re-renders are noticeably more efficient.
 **Action:** Always verify if search fields or repetitive string format transformations can be cached or computed as data enters the application to avoid performing those operations repeatedly in performance-sensitive renders.
+## 2024-05-24 - Batch Server-Sent Events Updates
+**Learning:** Feeding high-frequency Server-Sent Events (SSE) directly into a React state setter that performs array spread operations (`[...state.matches, newMatch]`) for every single event causes massive O(N^2) memory reallocation and triggers thousands of unnecessary re-renders per second, locking up the UI thread.
+**Action:** Always buffer high-frequency streaming events (like SSE or WebSockets) and flush them to UI state in batches using `setInterval` or `requestAnimationFrame`. This minimizes re-renders and reduces memory churn when dealing with fast data sources like Rust backends.
