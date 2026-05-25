@@ -3,7 +3,8 @@ import { Table, Download, Filter } from 'lucide-react';
 import { useScanStore } from '../store/scanStore';
 
 const ResultArea: React.FC = () => {
-  const { matches } = useScanStore();
+  // Use a selector to avoid unnecessary re-renders when other states change
+  const matches = useScanStore((state) => state.matches);
   const [filter, setFilter] = useState('');
   const [pageSize, setPageSize] = useState(20);
   const [currentPage, setCurrentPage] = useState(1);

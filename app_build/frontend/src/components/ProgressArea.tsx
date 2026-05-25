@@ -3,7 +3,8 @@ import { Activity } from 'lucide-react';
 import { useScanStore } from '../store/scanStore';
 
 const ProgressArea: React.FC = () => {
-  const { fileProgress } = useScanStore();
+  // Use a selector to avoid unnecessary re-renders when other states change
+  const fileProgress = useScanStore((state) => state.fileProgress);
   
   const progressItems = Array.from(fileProgress.entries());
 
