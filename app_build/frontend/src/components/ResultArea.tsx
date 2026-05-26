@@ -5,13 +5,21 @@ import { useScanStore } from '../store/scanStore';
 const ResultArea: React.FC = () => {
   const { matches } = useScanStore();
   const [filter, setFilter] = useState('');
+  const [debouncedFilter, setDebouncedFilter] = useState('');
   const [pageSize, setPageSize] = useState(20);
   const [currentPage, setCurrentPage] = useState(1);
 
+  React.useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedFilter(filter);
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [filter]);
+
   const filteredMatches = useMemo(() => {
     let result = matches;
-    if (filter) {
-      const lowerFilter = filter.toLowerCase();
+    if (debouncedFilter) {
+      const lowerFilter = debouncedFilter.toLowerCase();
       result = matches.filter(m => 
         m.lowered.fileName.includes(lowerFilter) ||
         m.lowered.content.includes(lowerFilter) ||
@@ -19,7 +27,7 @@ const ResultArea: React.FC = () => {
       );
     }
     return result;
-  }, [matches, filter]);
+  }, [matches, debouncedFilter]);
 
   const totalPages = Math.ceil(filteredMatches.length / pageSize);
   const paginatedMatches = useMemo(() => {
@@ -30,7 +38,7 @@ const ResultArea: React.FC = () => {
   // Reset to page 1 when filter or page size changes
   React.useEffect(() => {
     setCurrentPage(1);
-  }, [filter, pageSize]);
+  }, [debouncedFilter, pageSize]);
 
   const downloadCSV = () => {
     const headers = ['File', 'Line', 'Keyword', 'Content'];

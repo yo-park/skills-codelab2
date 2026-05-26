@@ -111,6 +111,56 @@ export const useScanStore = create<ScanState>((set, get) => ({
       // Start SSE listening
       const eventSource = new EventSource(`/api/events/${scan_id}`);
 
+      // Buffers for batching state updates
+      let matchBuffer: MatchEntry[] = [];
+      let progressBuffer = new Map<number, ServerProgress>();
+      let fileDoneBuffer = new Set<number>();
+      let flushInterval: any = null;
+
+      const flushBuffers = () => {
+        if (matchBuffer.length === 0 && progressBuffer.size === 0 && fileDoneBuffer.size === 0) return;
+
+        set(state => {
+          let nextState: any = {};
+
+          if (matchBuffer.length > 0) {
+            nextState.matches = [...state.matches, ...matchBuffer];
+            matchBuffer = [];
+          }
+
+          if (progressBuffer.size > 0 || fileDoneBuffer.size > 0) {
+            const newMap = new Map(state.fileProgress);
+
+            progressBuffer.forEach((data, file_index) => {
+              const current = newMap.get(file_index);
+              if (current) {
+                newMap.set(file_index, {
+                  ...current,
+                  bytesRead: data.bytes_read,
+                  linesScanned: data.lines_scanned,
+                  matchesFound: data.matches_found
+                });
+              }
+            });
+            progressBuffer.clear();
+
+            fileDoneBuffer.forEach(file_index => {
+              const current = newMap.get(file_index);
+              if (current) {
+                newMap.set(file_index, { ...current, status: 'done' });
+              }
+            });
+            fileDoneBuffer.clear();
+
+            nextState.fileProgress = newMap;
+          }
+
+          return nextState;
+        });
+      };
+
+      flushInterval = setInterval(flushBuffers, 100);
+
       eventSource.addEventListener('file_start', (e: any) => {
         const payload = JSON.parse(e.data);
         const data: ServerFileStart = payload.data;
@@ -131,19 +181,7 @@ export const useScanStore = create<ScanState>((set, get) => ({
       eventSource.addEventListener('progress', (e: any) => {
         const payload = JSON.parse(e.data);
         const data: ServerProgress = payload.data;
-        set(state => {
-          const newMap = new Map(state.fileProgress);
-          const current = newMap.get(data.file_index);
-          if (current) {
-            newMap.set(data.file_index, {
-              ...current,
-              bytesRead: data.bytes_read,
-              linesScanned: data.lines_scanned,
-              matchesFound: data.matches_found
-            });
-          }
-          return { fileProgress: newMap };
-        });
+        progressBuffer.set(data.file_index, data);
       });
 
       eventSource.addEventListener('match', (e: any) => {
@@ -164,28 +202,25 @@ export const useScanStore = create<ScanState>((set, get) => ({
             content: data.content.toLowerCase()
           }
         };
-        set(state => ({ matches: [...state.matches, match] }));
+        matchBuffer.push(match);
       });
 
       eventSource.addEventListener('file_done', (e: any) => {
         const payload = JSON.parse(e.data);
         const data: ServerFileDone = payload.data;
-        set(state => {
-          const newMap = new Map(state.fileProgress);
-          const current = newMap.get(data.file_index);
-          if (current) {
-            newMap.set(data.file_index, { ...current, status: 'done' });
-          }
-          return { fileProgress: newMap };
-        });
+        fileDoneBuffer.add(data.file_index);
       });
 
       eventSource.addEventListener('scan_done', () => {
+        flushBuffers();
+        if (flushInterval) clearInterval(flushInterval);
         set({ scanStatus: 'done' });
         eventSource.close();
       });
 
       eventSource.onerror = () => {
+        flushBuffers();
+        if (flushInterval) clearInterval(flushInterval);
         set({ scanStatus: 'error', error: "Stream connection error" });
         eventSource.close();
       };

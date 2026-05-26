@@ -4,3 +4,6 @@
 ## 2024-05-06 - Pre-compute Lowercase Searchable Fields for Log Matches
 **Learning:** In high-frequency React components like `ResultArea` which dynamically filter results using `toLowerCase()`, computing these lowercase strings during the render loop/memoization phase causes unnecessary allocation overhead on every filter keypress. By hoisting the string conversions and caching them at the point of ingestion (SSE data event), component re-renders are noticeably more efficient.
 **Action:** Always verify if search fields or repetitive string format transformations can be cached or computed as data enters the application to avoid performing those operations repeatedly in performance-sensitive renders.
+## 2024-05-26 - State Update Batching and Render Debouncing
+**Learning:** During rapid server-sent event (SSE) ingestion of log matches, firing React state updates on every individual 'match' and 'progress' event causes catastrophic re-render flooding and O(N^2) array copies, locking up the main thread.
+**Action:** Always batch high-frequency stream events using a timed buffer (`setInterval` or `requestAnimationFrame`) and apply the aggregate payload in a single state update cycle. Additionally, debounce text filter operations to avoid O(N) filtering operations running on every keystroke.
