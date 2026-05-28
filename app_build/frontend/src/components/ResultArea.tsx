@@ -5,8 +5,17 @@ import { useScanStore } from '../store/scanStore';
 const ResultArea: React.FC = () => {
   const { matches } = useScanStore();
   const [filter, setFilter] = useState('');
+  const [inputValue, setInputValue] = useState('');
   const [pageSize, setPageSize] = useState(20);
   const [currentPage, setCurrentPage] = useState(1);
+
+  // Debounce the filter input to prevent expensive re-renders on every keystroke
+  React.useEffect(() => {
+    const handler = setTimeout(() => {
+      setFilter(inputValue);
+    }, 300);
+    return () => clearTimeout(handler);
+  }, [inputValue]);
 
   const filteredMatches = useMemo(() => {
     let result = matches;
@@ -75,8 +84,8 @@ const ResultArea: React.FC = () => {
           <input 
             type="text" 
             placeholder="Filter results..." 
-            value={filter}
-            onChange={(e) => setFilter(e.target.value)}
+            value={inputValue}
+            onChange={(e) => setInputValue(e.target.value)}
             style={{ width: '100%', paddingLeft: 32 }}
           />
         </div>
