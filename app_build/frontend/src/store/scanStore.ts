@@ -111,6 +111,29 @@ export const useScanStore = create<ScanState>((set, get) => ({
       // Start SSE listening
       const eventSource = new EventSource(`/api/events/${scan_id}`);
 
+      // ⚡ Bolt: Batch Server-Sent Events to reduce React re-renders
+      // What: Instead of updating state on every single match event (O(N^2) array spreading), we buffer them.
+      // Why: High-frequency SSE streams can overwhelm the main thread and trigger massive re-renders in ResultArea.
+      // Impact: Significantly reduces CPU usage and memory allocations, keeping the UI responsive during large scans.
+      let matchBuffer: MatchEntry[] = [];
+      const flushInterval = setInterval(() => {
+        if (matchBuffer.length > 0) {
+          const toAdd = [...matchBuffer];
+          matchBuffer = [];
+          set(state => ({ matches: [...state.matches, ...toAdd] }));
+        }
+      }, 500); // Flush buffer to state every 500ms
+
+      const cleanup = () => {
+        clearInterval(flushInterval);
+        if (matchBuffer.length > 0) {
+          const toAdd = [...matchBuffer];
+          matchBuffer = [];
+          set(state => ({ matches: [...state.matches, ...toAdd] }));
+        }
+        eventSource.close();
+      };
+
       eventSource.addEventListener('file_start', (e: any) => {
         const payload = JSON.parse(e.data);
         const data: ServerFileStart = payload.data;
@@ -164,7 +187,7 @@ export const useScanStore = create<ScanState>((set, get) => ({
             content: data.content.toLowerCase()
           }
         };
-        set(state => ({ matches: [...state.matches, match] }));
+        matchBuffer.push(match);
       });
 
       eventSource.addEventListener('file_done', (e: any) => {
@@ -182,12 +205,12 @@ export const useScanStore = create<ScanState>((set, get) => ({
 
       eventSource.addEventListener('scan_done', () => {
         set({ scanStatus: 'done' });
-        eventSource.close();
+        cleanup();
       });
 
       eventSource.onerror = () => {
         set({ scanStatus: 'error', error: "Stream connection error" });
-        eventSource.close();
+        cleanup();
       };
 
     } catch (err: any) {
