@@ -128,22 +128,50 @@ export const useScanStore = create<ScanState>((set, get) => ({
         });
       });
 
+      // ⚡ Bolt: Batching mechanisms for performance to prevent React re-renders from killing performance
+      let matchBuffer: MatchEntry[] = [];
+      let matchBatchTimer: ReturnType<typeof setTimeout> | null = null;
+      let progressBuffer: Map<number, ServerProgress> = new Map();
+      let progressBatchTimer: ReturnType<typeof setTimeout> | null = null;
+
+      const flushMatches = () => {
+        if (matchBuffer.length > 0) {
+          const newMatches = [...matchBuffer];
+          set(state => ({ matches: [...state.matches, ...newMatches] }));
+          matchBuffer = [];
+        }
+        matchBatchTimer = null;
+      };
+
+      const flushProgress = () => {
+        if (progressBuffer.size > 0) {
+          set(state => {
+            const newMap = new Map(state.fileProgress);
+            progressBuffer.forEach((data, fileIndex) => {
+              const current = newMap.get(fileIndex);
+              if (current) {
+                newMap.set(fileIndex, {
+                  ...current,
+                  bytesRead: data.bytes_read,
+                  linesScanned: data.lines_scanned,
+                  matchesFound: data.matches_found
+                });
+              }
+            });
+            return { fileProgress: newMap };
+          });
+          progressBuffer.clear();
+        }
+        progressBatchTimer = null;
+      };
+
       eventSource.addEventListener('progress', (e: any) => {
         const payload = JSON.parse(e.data);
         const data: ServerProgress = payload.data;
-        set(state => {
-          const newMap = new Map(state.fileProgress);
-          const current = newMap.get(data.file_index);
-          if (current) {
-            newMap.set(data.file_index, {
-              ...current,
-              bytesRead: data.bytes_read,
-              linesScanned: data.lines_scanned,
-              matchesFound: data.matches_found
-            });
-          }
-          return { fileProgress: newMap };
-        });
+        progressBuffer.set(data.file_index, data);
+        if (!progressBatchTimer) {
+          progressBatchTimer = setTimeout(flushProgress, 100);
+        }
       });
 
       eventSource.addEventListener('match', (e: any) => {
@@ -164,7 +192,11 @@ export const useScanStore = create<ScanState>((set, get) => ({
             content: data.content.toLowerCase()
           }
         };
-        set(state => ({ matches: [...state.matches, match] }));
+
+        matchBuffer.push(match);
+        if (!matchBatchTimer) {
+          matchBatchTimer = setTimeout(flushMatches, 100);
+        }
       });
 
       eventSource.addEventListener('file_done', (e: any) => {
@@ -181,11 +213,15 @@ export const useScanStore = create<ScanState>((set, get) => ({
       });
 
       eventSource.addEventListener('scan_done', () => {
+        if (matchBatchTimer) { clearTimeout(matchBatchTimer); flushMatches(); }
+        if (progressBatchTimer) { clearTimeout(progressBatchTimer); flushProgress(); }
         set({ scanStatus: 'done' });
         eventSource.close();
       });
 
       eventSource.onerror = () => {
+        if (matchBatchTimer) { clearTimeout(matchBatchTimer); flushMatches(); }
+        if (progressBatchTimer) { clearTimeout(progressBatchTimer); flushProgress(); }
         set({ scanStatus: 'error', error: "Stream connection error" });
         eventSource.close();
       };
