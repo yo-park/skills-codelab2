@@ -7,3 +7,6 @@
 ## 2024-05-31 - Batched SSE Match Events to Prevent UI Freezing
 **Learning:** Streaming frequent data (like Server-Sent Events for thousands of log matches) directly into React state via a store like Zustand causes catastrophic main thread blocking due to O(N²) array copies and constant component re-renders.
 **Action:** Always batch high-frequency state updates when ingesting stream data in the UI. Accumulate events in a buffer and flush them to state using a `setTimeout` or `requestAnimationFrame` interval to maintain app responsiveness and eliminate excessive array spreading.
+## 2024-07-28 - Removed String Allocation in Scanner Hot Path
+**Learning:** The log scanner was calling `.to_string()` on every single line read (`let line_content = line.trim_end().to_string();`) inside the main IO loop. This caused a massive number of heap allocations and memory pressure for large files, even for lines that didn't match any keywords or need to be buffered.
+**Action:** Always prefer using string slices (`&str`) in tight IO/parsing loops instead of unconditionally allocating `String`s. Only call `.to_string()` or `.to_owned()` at the exact moment the data needs to be stored persistently (e.g., in a context buffer or match result struct).
