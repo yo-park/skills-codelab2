@@ -146,6 +146,21 @@ export const useScanStore = create<ScanState>((set, get) => ({
         });
       });
 
+      let matchBuffer: MatchEntry[] = [];
+      let matchFlushTimer: number | null = null;
+
+      const flushMatches = () => {
+        if (matchBuffer.length > 0) {
+          const newMatches = [...matchBuffer];
+          matchBuffer = [];
+          set(state => ({ matches: [...state.matches, ...newMatches] }));
+        }
+        if (matchFlushTimer) {
+          window.clearTimeout(matchFlushTimer);
+          matchFlushTimer = null;
+        }
+      };
+
       eventSource.addEventListener('match', (e: any) => {
         const payload = JSON.parse(e.data);
         const data: ServerMatch = payload.data;
@@ -164,7 +179,11 @@ export const useScanStore = create<ScanState>((set, get) => ({
             content: data.content.toLowerCase()
           }
         };
-        set(state => ({ matches: [...state.matches, match] }));
+
+        matchBuffer.push(match);
+        if (!matchFlushTimer) {
+          matchFlushTimer = window.setTimeout(flushMatches, 100);
+        }
       });
 
       eventSource.addEventListener('file_done', (e: any) => {
@@ -181,11 +200,13 @@ export const useScanStore = create<ScanState>((set, get) => ({
       });
 
       eventSource.addEventListener('scan_done', () => {
+        flushMatches();
         set({ scanStatus: 'done' });
         eventSource.close();
       });
 
       eventSource.onerror = () => {
+        flushMatches();
         set({ scanStatus: 'error', error: "Stream connection error" });
         eventSource.close();
       };
